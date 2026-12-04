@@ -1,5 +1,9 @@
 package main
 
+import "errors"
+
+var ErrNotFound error = errors.New("not found")
+
 type Store struct {
 	data map[string]string //мапа ссылочный тип
 }
@@ -9,14 +13,21 @@ func initStore() *Store {
 		data: make(map[string]string)} //создали пустую мапу как
 }
 
-func (s *Store) GetValue(key string) string {
-	return s.data[key]
+func (s *Store) GetValue(key string) (string, error) {
+	if _, ok := s.data[key]; ok {
+		return s.data[key], nil
+	}
+	return "", ErrNotFound
 }
 
 func (s *Store) PostValue(key string, value string) { //получет все создает
 	s.data[key] = value
 }
 
-func (s *Store) Delete(key string) {
-	delete(s.data, key)
+func (s *Store) Delete(key string) error {
+	if _, ok := s.data[key]; ok {
+		delete(s.data, key)
+		return nil // ключ найден и удалён
+	}
+	return ErrNotFound
 }

@@ -1,29 +1,42 @@
 package main //тут попробую работать с мапой
 import (
 	"encoding/json"
-	"github.com/go-chi/chi/v5"
+	"errors"
 	"io"
 	"net/http"
+
+	"github.com/go-chi/chi/v5"
 )
 
 type Handler struct {
-	s *Store //Передаем ссылку на тип Сторе
+	store *Store //Передаем ссылку на тип Сторе
 }
 
 func initHandler(store *Store) *Handler {
-	return &Handler{s: store}
+	return &Handler{store: store}
 }
 
 func (h *Handler) getValue(w http.ResponseWriter, r *http.Request) {
 	//нужно пролучить ключь из запроса
-	key := chi.URLParam(r, "key")
+	key := chi.URLParam(r, "key") //нет пустой ключ не задумывался
+	if key == "" {
+		http.Error(w, "key is empty", http.StatusBadRequest)
+		return
+	}
 
-	value := h.s.GetValue(key) // передали ключь
-	//if err != nil {
+	value, err := h.store.GetValue(key) // передали ключь
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			http.Error(w, "значение не найдено", http.StatusNotFound)
+			return
+		}
+		http.Error(w, "ошибка сервера", http.StatusInternalServerError)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json") //настраиваем ответ в виде json формата
-	w.WriteHeader(http.StatusCreated)
-	err := json.NewEncoder(w).Encode(value)
+	w.WriteHeader(http.StatusOK)
+	err = json.NewEncoder(w).Encode(value)
 	if err != nil {
 		http.Error(w, "ошибка", http.StatusBadRequest)
 		return
@@ -40,12 +53,19 @@ func (h *Handler) setValue(w http.ResponseWriter, r *http.Request) {
 	}
 
 	value := string(bodyBytes)
-	h.s.PostValue(key, value)
+	h.store.PostValue(key, value)
 	w.WriteHeader(http.StatusCreated)
 }
 
 func (h *Handler) deleteValue(w http.ResponseWriter, r *http.Request) {
 	key := chi.URLParam(r, "key")
-	h.s.Delete(key)
+	if err := h.store.Delete(key); err != nil {
+		if errors.Is(err, ErrNotFound) {
+			http.Error(w, "значение не найдено", http.StatusNotFound)
+			return
+		}
+		http.Error(w, "ошибка сервера", http.StatusInternalServerError)
+		return
+	}
 	w.WriteHeader(http.StatusOK)
 }

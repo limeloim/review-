@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 )
 
@@ -28,7 +29,8 @@ func (a App) Start(ctx context.Context) error {
 
 	err := server.ListenAndServe()
 	if err != nil {
-		//обработать ошибку
+		err := fmt.Errorf("error server start: %w", err) //w спецификатор для формата error
+		return err
 	}
 
 	return nil
